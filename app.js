@@ -310,6 +310,7 @@ function render_(){
     <div class="tile feed"><div class="l">🍼 喝奶</div><div class="n">${sm.feeds}<small>次</small></div><div class="x">${sm.ml?'<b>'+sm.ml+' ml</b>':''}${mlSplit(sm,'<br>',true)?'<br>'+mlSplit(sm,'<br>',true):''}${sm.breast?(sm.ml?'<br>':'')+'親餵 '+sm.breast+' 次':''}${!sm.ml&&!sm.breast?'—':''}</div></div>
     <div class="tile pee"><div class="l">💧 尿尿</div><div class="n">${sm.pee}<small>次</small></div><div class="x">${pwTxt(sm)||(sm.netN?'淨尿 '+Math.round(sm.net)+' g':'—')}</div></div>
     <div class="tile poop"><div class="l">💩 大便</div><div class="n">${sm.poop}<small>次</small></div><div class="x" ${sm.bad?'style="color:var(--danger)"':sm.watch?'style="color:var(--pee)"':''}>${sm.bad?'🚨 異常 '+sm.bad+' 次':sm.watch?'⚠️ 注意 '+sm.watch+' 次':sm.poop?'✓ 皆正常':'—'}</div></div>
+    <div class="tile temp"><div class="l">🌡️ 體溫</div>${(()=>{const ts=list.filter(e=>e.k==='other'&&e.o==='temp'&&num(e.v)!=null);return ts.length?`<div class="tl">${ts.map(e=>`<div class="${num(e.v)>=38?'hot':''}"><span>${hm(e.t)}</span><b>${num(e.v).toFixed(1)}°</b></div>`).join('')}</div>`:'<div class="x">—</div>'})()}</div>
   </div>
   ${s24?`<div class="d24"><b>過去 24 小時</b><span>🍼 ${s24.feeds} 次${s24.ml?'・'+s24.ml+' ml':''}</span><span>💧 ${s24.pee}</span><span>💩 ${s24.poop}</span></div>`:''}
   <div class="secthead"><h2>時間軸</h2><button class="linkbtn" data-a="copy">📋 複製給 LINE</button></div>
@@ -359,7 +360,8 @@ function newDraft(kind){
   if(kind==='feed')return feedDraft(null,id,'');
   if(kind==='pee')return {id,k:'diaper',pee:true,poop:false,w:'',note:''};
   if(kind==='poop')return {id,k:'diaper',pee:false,poop:true,w:'',pc:'',pt:'',pa:'',note:''};
-  return {id,k:'other',o:'temp',v:'',note:''};
+  if(kind==='temp'){const lt=allEntries().filter(e=>e.k==='other'&&e.o==='temp'&&num(e.v)!=null).pop();return {id,k:'other',o:'temp',v:lt?String(lt.v):'36.8',note:''}}
+  return {id,k:'other',o:'note',v:'',note:''};
 }
 function feedDraft(src,id,note){
   if(!src){const lf=allEntries().filter(e=>e.k==='feed').pop();const n=lf?nf(lf):null;const tot=n?(n.bm+n.fm+n.hm):0;
@@ -417,10 +419,17 @@ function renderSheet(){
         <div class="fld"><span class="lab">份量</span><div class="seg">${PA.map(x=>`<button data-a="set" data-f="pa" data-v="${x[0]}" class="${d.pa===x[0]?'on':''}">${x[1]}</button>`).join('')}</div></div>`;
       }
       h+=noteBlock(d)+actionsBlock(d);
+    } else if(d.o==='temp'){
+      const v=num(d.v);
+      h+=`<h3>🌡️ 體溫<button data-a="close">取消</button></h3>${timeBlock(d)}
+      <div class="fld"><span class="lab">體溫（°C）</span><div class="stepper"><button data-a="tstep" data-v="-0.1">−</button><div class="v">${v!=null?v.toFixed(1):'—'}<small>°C</small></div><button data-a="tstep" data-v="0.1">+</button></div>
+      <div class="chips" style="margin-top:8px">${['36.5','36.8','37.0','37.2','37.5','38.0'].map(x=>`<button class="chip sm ${v!=null&&v.toFixed(1)===x?'on':''}" data-a="set" data-f="v" data-v="${x}">${x}</button>`).join('')}</div>
+      ${v!=null&&v>=38?'<div class="alert">⚠️ 3 個月以下的寶寶體溫 38°C 以上，建議盡快就醫或聯絡小兒科。</div>':''}</div>
+      ${noteBlock(d,'例：耳溫、洗完澡後量')}${actionsBlock(d)}`;
     } else {
       const o=OT.find(x=>x[0]===d.o)||OT[0];
       h+=`<h3>➕ 其他紀錄<button data-a="close">取消</button></h3>${timeBlock(d)}
-      <div class="fld"><span class="lab">項目</span><div class="chips">${OT.map(x=>`<button class="chip ${d.o===x[0]?'on':''}" data-a="set" data-f="o" data-v="${x[0]}">${x[2]} ${x[1]}</button>`).join('')}</div></div>
+      <div class="fld"><span class="lab">項目</span><div class="chips">${OT.filter(x=>x[0]!=='temp').map(x=>`<button class="chip ${d.o===x[0]?'on':''}" data-a="set" data-f="o" data-v="${x[0]}">${x[2]} ${x[1]}</button>`).join('')}</div></div>
       ${o[3]?`<div class="fld"><label>${o[1]}（${o[3]}）</label><input class="inp w100" type="number" inputmode="decimal" step="any" data-f="v" value="${esc(d.v??'')}" placeholder="${o[0]==='temp'?'例：37.2':o[0]==='weight'?'例：3.45':o[0]==='height'?'例：52':'例：2.5'}"></div>`:''}
       ${noteBlock(d,o[0]==='med'?'例：維他命D 1滴':o[0]==='spit'?'例：量多、噴射狀':'選填')}${actionsBlock(d)}`;
     }
@@ -555,6 +564,7 @@ sheet.addEventListener('click',async e=>{
   if(act==='both'){d.L=d.R=Number(a.dataset.v);renderSheet();return}
   if(act==='ft'){d.ft=d.ft||[];const v=a.dataset.v;d.ft=d.ft.includes(v)?d.ft.filter(x=>x!==v):d.ft.concat(v);d._ftm=true;renderSheet();return}
   if(act==='mu'){d.mu=!d.mu;renderSheet();return}
+  if(act==='tstep'){const v=(num(d.v)??36.8)+Number(a.dataset.v);d.v=(Math.round(v*10)/10).toFixed(1);renderSheet();return}
   if(act==='feedon'){d.on[a.dataset.f]=!d.on[a.dataset.f];renderSheet();return}
   if(act==='tog'){d[a.dataset.f]=!d[a.dataset.f];if(d.poop){d.pc=d.pc||'';d.pt=d.pt||'';d.pa=d.pa||''}renderSheet();return}
   if(act==='tnow'){const t=new Date(Date.now()-Number(a.dataset.v)*6e4);d._date=keyOf(t);d._time=pad(t.getHours())+':'+pad(t.getMinutes());renderSheet();return}
