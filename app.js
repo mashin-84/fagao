@@ -177,6 +177,9 @@ function visitSummary(){
   const top=(o,A)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>lab(A,k)+' '+v).join('、');
   if(Object.keys(colors).length)L.push(`　顏色：${top(colors,PC)}`);
   if(Object.keys(types).length)L.push(`　性狀：${top(types,PT)}`);
+  {const ts=all.filter(e=>e.k==='other'&&e.o==='temp'&&num(e.v)!=null);
+   if(ts.length){const vs=ts.map(e=>num(e.v)),mx=Math.max(...vs),mn=Math.min(...vs),hot=ts.filter(e=>num(e.v)>=38),top=ts.find(e=>num(e.v)===mx);
+     L.push(hot.length?`🌡️ 體溫：量 ${ts.length} 次，最高 ${mx.toFixed(1)}°C（${md(keyOf(new Date(top.t)))} ${hm(top.t)}）；38°C 以上共 ${hot.length} 次`:`🌡️ 體溫：量 ${ts.length} 次，${mn.toFixed(1)}–${mx.toFixed(1)}°C，無發燒`)}}
   if(spit)L.push(`🤮 吐奶：共 ${spit} 次（每天 ${r1(spit/n)} 次）`);
   L.push(`💊 益生菌＋D3：${pd}/${n} 天有吃`);
   if(ws.length){const lw=ws[ws.length-1];L.push(`⚖️ 體重：${lw.v} kg（${md(keyOf(new Date(lw.t)))}）${WHO[S.cfg.sex]?'，約 '+pctBand(S.cfg.sex,lw.t,num(lw.v)):''}`);
