@@ -114,7 +114,15 @@ function shareCanvas(){
   const now=new Date();g.fillStyle='#b0a79c';g.font=`400 40px ${F}`;g.fillText(`${now.getMonth()+1}/${now.getDate()} ${hm(now)} 更新`,W/2,940);
   return c;
 }
-function sleepMin(e){return e.min!=null?Number(e.min)||0:(num(e.v)!=null?Math.round(num(e.v)*60):0)}
+function sleepMin(e){if(e.open)return Math.max(0,(Date.now()-e.t)/6e4);return e.min!=null?Number(e.min)||0:(num(e.v)!=null?Math.round(num(e.v)*60):0)}
+function openSleep(){return allEntries().filter(e=>e.k==='other'&&e.o==='sleep'&&e.open).pop()}
+function sleepCard(k){
+  const os=openSleep(),sl=sleepOn(k),isT=k===keyOf(new Date());
+  const right=os?`<div class="sr"><b class="zz">睡著中 ${durTxt(sleepMin(os))}</b><small>${hm(os.t)} 起・${isT?'今日':''}共 ${durTxt(sl.min)}</small></div>`
+    :`<div class="sr"><b>${sl.min?'共 '+durTxt(sl.min):'—'}</b><small>${isT?'今日':''}睡眠${sl.n?'・'+sl.n+' 段':''}</small></div>`;
+  return `<div class="slp"><button class="sb ${os?'act':''}" data-a="sleepstart" ${os?'disabled':''}>😴<br>睡覺</button><button class="sb wake" data-a="sleepend" ${os?'':'disabled'}>☀️<br>醒來</button>${right}</div>`;
+}
+function updateSleepCard(){const el=document.getElementById('sleepcard');if(el)el.innerHTML=sleepCard(S.view)}
 function durTxt(m){m=Math.round(m);const h=Math.floor(m/60),r=m%60;return (h?h+' 小時':'')+(r?(h?' ':'')+r+' 分':'')||'0 分'}
 function sleepOn(k){const a=parseKey(k).getTime(),b=a+864e5;let tot=0,n=0;
   for(const e of allEntries()){if(e.k!=='other'||e.o!=='sleep')continue;const s0=e.t,s1=e.t+sleepMin(e)*6e4,ov=Math.min(b,s1)-Math.max(a,s0);if(ov>0){tot+=ov/6e4;n++}}
@@ -228,6 +236,7 @@ function describe(e){
     if(e.note)parts.push(e.note);
     return {ic,tt,dd:parts.join('・'),warn,lv};
   }
+  if(e.o==='sleep'&&e.open)return {ic:'😴',tt:'睡眠中',dd:[hm(e.t)+' 起・已睡 '+durTxt(sleepMin(e)),e.note].filter(Boolean).join('　')};
   if(e.o==='sleep'){const m=sleepMin(e);return {ic:'😴',tt:'睡眠 '+durTxt(m),dd:[hm(e.t)+'–'+hm(e.t+m*6e4),e.note].filter(Boolean).join('　')}}
   const o=OT.find(x=>x[0]===e.o)||OT[7];
   return {ic:o[2],tt:o[1]+(e.v!=null&&e.v!==''?' '+e.v+(o[3]?' '+o[3]:''):''),dd:e.note||''};
@@ -315,6 +324,7 @@ function render_(){
   </div>
   <div class="since" id="since"></div>
   <button class="daily ${pd?'done':''}" data-a="pd3">${pd?`<span class="ck">✓</span><span>益生菌＋D3</span><small>${hm(pd.t)} 已吃</small>`:`<span class="ck"></span><span>益生菌＋D3</span><small>${isToday?'今天還沒吃，點一下記錄':'這天沒有紀錄'}</small>`}</button>
+  <div id="sleepcard">${sleepCard(k)}</div>
   <div class="tilecap">${isToday?'今天（從 0 點起）':dl.main+' 全天'}</div>
   <div class="tiles">
     <div class="tile feed"><div class="l">🍼 喝奶</div><div class="n">${sm.feeds}<small>次</small></div><div class="x">${sm.ml?'<b>'+sm.ml+' ml</b>':''}${mlSplit(sm,'<br>',true)?'<br>'+mlSplit(sm,'<br>',true):''}${sm.breast?(sm.ml?'<br>':'')+'親餵 '+sm.breast+' 次':''}${!sm.ml&&!sm.breast?'—':''}</div></div>
@@ -322,7 +332,6 @@ function render_(){
     <div class="tile poop"><div class="l">💩 大便</div><div class="n">${sm.poop}<small>次</small></div><div class="x" ${sm.bad?'style="color:var(--danger)"':sm.watch?'style="color:var(--pee)"':''}>${sm.bad?'🚨 異常 '+sm.bad+' 次':sm.watch?'⚠️ 注意 '+sm.watch+' 次':sm.poop?'✓ 皆正常':'—'}</div></div>
     <div class="tile temp"><div class="l">🌡️ 體溫</div>${(()=>{const ts=list.filter(e=>e.k==='other'&&e.o==='temp'&&num(e.v)!=null);return ts.length?`<div class="tl">${ts.map(e=>`<div class="${num(e.v)>=38?'hot':''}"><span>${hm(e.t)}</span><b>${num(e.v).toFixed(1)}°</b></div>`).join('')}</div>`:'<div class="x">—</div>'})()}</div>
   </div>
-  ${(()=>{const sl=sleepOn(k);return `<div class="d24 sleep"><b>😴 ${isToday?'今日':''}睡眠</b><span>${sl.min?'共 '+durTxt(sl.min):'還沒有紀錄'}</span>${sl.n?`<span>${sl.n} 段</span>`:''}</div>`})()}
   ${s24?`<div class="d24"><b>過去 24 小時</b><span>🍼 ${s24.feeds} 次${s24.ml?'・'+s24.ml+' ml':''}</span><span>💧 ${s24.pee}</span><span>💩 ${s24.poop}</span></div>`:''}
   <div class="secthead"><h2>時間軸</h2><button class="linkbtn" data-a="copy">📋 複製給 LINE</button></div>
   <div class="list">${rows}</div>`;
@@ -361,7 +370,7 @@ function openSheet(type,entry,dayKey){
     S.draft = entry ? (entry.k==='feed'?feedDraft(entry,entry.id,entry.note):{...entry}) : null;
     if(S.draft) S.draft._old={k,id:entry.id};
     S.draft = S.draft || newDraft(arguments[3]);
-    if(S.draft.o==='sleep'&&S.draft.min==null)S.draft.min=sleepMin(S.draft);
+    if(S.draft.o==='sleep'&&(S.draft.min==null||S.draft.open)){S.draft.min=Math.round(sleepMin(S.draft));delete S.draft.open}
     if(!entry&&S.draft.k==='diaper')S.draft.ft=['hm'];
     const t2=S.draft._sleepNew?new Date(t.getTime()-S.draft.min*6e4):t; delete S.draft._sleepNew;
     S.draft._date=keyOf(t2); S.draft._time=pad(t2.getHours())+':'+pad(t2.getMinutes());
@@ -565,6 +574,8 @@ document.getElementById('app').addEventListener('click',e=>{
   else if(act==='target'){S._tg=num(S.cfg.target)||130;openSheet('target')}
   else if(act==='stats')openSheet('stats');
   else if(act==='copy')copyText(dayText(S.view));
+  else if(act==='sleepstart'){if(!S.canWrite||openSleep())return;const t=Date.now();putEntry(keyOf(new Date(t)),{id:uid(),k:'other',o:'sleep',open:true,t}).then(()=>toast('😴 開始睡覺 '+hm(t))).catch(writeFail)}
+  else if(act==='sleepend'){const os=openSleep();if(!os||!S.canWrite)return;const m=Math.max(1,Math.round((Date.now()-os.t)/6e4));const e2={...os,min:m,v:String(Math.round(m/6)/10)};delete e2.open;putEntry(keyOf(new Date(os.t)),e2).then(()=>toast('☀️ 醒來了，睡了 '+durTxt(m))).catch(writeFail)}
   else if(act==='pd3'){
     if(pdOf(S.view)){const en=pdOf(S.view);if(S.canWrite)openSheet('entry',en,S.view);return}
     if(!S.canWrite||S.view!==today)return;
@@ -661,7 +672,7 @@ sheet.addEventListener('click',async e=>{
   if(act==='tgsave'){S.cfg.target=String(S._tg);closeSheet();try{await saveCfg();toast('基準改為 '+S._tg+' ml')}catch(err){writeFail(err)}return}
   if(act==='copyvisit'){const t=S._copy;try{await navigator.clipboard.writeText(t);toast('已複製')}catch(_){toast('請長按上面文字全選複製')}return}
 });
-setInterval(updateSince,30000);
+setInterval(()=>{updateSince();updateSleepCard()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){const t=keyOf(new Date());if(S._lastToday&&S._lastToday!==t&&S.view===S._lastToday)S.view=t;S._lastToday=t;render()}});
 S._lastToday=keyOf(new Date());
 
