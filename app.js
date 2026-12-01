@@ -114,6 +114,11 @@ function shareCanvas(){
   const now=new Date();g.fillStyle='#b0a79c';g.font=`400 40px ${F}`;g.fillText(`${now.getMonth()+1}/${now.getDate()} ${hm(now)} 更新`,W/2,940);
   return c;
 }
+function sleepMin(e){return e.min!=null?Number(e.min)||0:(num(e.v)!=null?Math.round(num(e.v)*60):0)}
+function durTxt(m){m=Math.round(m);const h=Math.floor(m/60),r=m%60;return (h?h+' 小時':'')+(r?(h?' ':'')+r+' 分':'')||'0 分'}
+function sleepOn(k){const a=parseKey(k).getTime(),b=a+864e5;let tot=0,n=0;
+  for(const e of allEntries()){if(e.k!=='other'||e.o!=='sleep')continue;const s0=e.t,s1=e.t+sleepMin(e)*6e4,ov=Math.min(b,s1)-Math.max(a,s0);if(ov>0){tot+=ov/6e4;n++}}
+  return {min:tot,n}}
 function badge(lv){return lv==null||lv<0?'':`<span class="bdg b${lv}">${LVN[lv]}</span>`}
 function ratingBox(d){
   const t=new Date((d._date||keyOf(new Date()))+'T'+(d._time||'12:00')).getTime();
@@ -171,6 +176,7 @@ function visitSummary(){
   if(mlSplit(s,'、'))L.push(`　奶種合計：${mlSplit(s,'、')} ml`);
   else if(s.hmMl===s.ml&&s.ml)L.push('　奶種：水解奶粉');
   if(s.breast)L.push(`　親餵 ${r1(s.breast/n)} 次/天`);
+  {const sm=days.map(d=>sleepOn(d[0]).min),has=sm.filter(x=>x>0);if(has.length)L.push(`😴 睡眠：每天約 ${durTxt(has.reduce((a,b)=>a+b,0)/has.length)}（${has.length} 天有紀錄）`)}
   L.push(`💧 尿尿：每天 ${r1(s.pee/n)} 次`);
   L.push(`💩 大便：每天 ${r1(s.poop/n)} 次${s.bad?`，異常 ${s.bad} 次`:''}${s.watch?`，注意 ${s.watch} 次`:''}`);
   const colors={},types={};for(const e of all)if(e.k==='diaper'&&e.poop){if(e.pc)colors[e.pc]=(colors[e.pc]||0)+1;if(e.pt)types[e.pt]=(types[e.pt]||0)+1}
@@ -222,6 +228,7 @@ function describe(e){
     if(e.note)parts.push(e.note);
     return {ic,tt,dd:parts.join('・'),warn,lv};
   }
+  if(e.o==='sleep'){const m=sleepMin(e);return {ic:'😴',tt:'睡眠 '+durTxt(m),dd:[hm(e.t)+'–'+hm(e.t+m*6e4),e.note].filter(Boolean).join('　')}}
   const o=OT.find(x=>x[0]===e.o)||OT[7];
   return {ic:o[2],tt:o[1]+(e.v!=null&&e.v!==''?' '+e.v+(o[3]?' '+o[3]:''):''),dd:e.note||''};
 }
@@ -315,6 +322,7 @@ function render_(){
     <div class="tile poop"><div class="l">💩 大便</div><div class="n">${sm.poop}<small>次</small></div><div class="x" ${sm.bad?'style="color:var(--danger)"':sm.watch?'style="color:var(--pee)"':''}>${sm.bad?'🚨 異常 '+sm.bad+' 次':sm.watch?'⚠️ 注意 '+sm.watch+' 次':sm.poop?'✓ 皆正常':'—'}</div></div>
     <div class="tile temp"><div class="l">🌡️ 體溫</div>${(()=>{const ts=list.filter(e=>e.k==='other'&&e.o==='temp'&&num(e.v)!=null);return ts.length?`<div class="tl">${ts.map(e=>`<div class="${num(e.v)>=38?'hot':''}"><span>${hm(e.t)}</span><b>${num(e.v).toFixed(1)}°</b></div>`).join('')}</div>`:'<div class="x">—</div>'})()}</div>
   </div>
+  ${(()=>{const sl=sleepOn(k);return `<div class="d24 sleep"><b>😴 ${isToday?'今日':''}睡眠</b><span>${sl.min?'共 '+durTxt(sl.min):'還沒有紀錄'}</span>${sl.n?`<span>${sl.n} 段</span>`:''}</div>`})()}
   ${s24?`<div class="d24"><b>過去 24 小時</b><span>🍼 ${s24.feeds} 次${s24.ml?'・'+s24.ml+' ml':''}</span><span>💧 ${s24.pee}</span><span>💩 ${s24.poop}</span></div>`:''}
   <div class="secthead"><h2>時間軸</h2><button class="linkbtn" data-a="copy">📋 複製給 LINE</button></div>
   <div class="list">${rows}</div>`;
@@ -353,8 +361,10 @@ function openSheet(type,entry,dayKey){
     S.draft = entry ? (entry.k==='feed'?feedDraft(entry,entry.id,entry.note):{...entry}) : null;
     if(S.draft) S.draft._old={k,id:entry.id};
     S.draft = S.draft || newDraft(arguments[3]);
+    if(S.draft.o==='sleep'&&S.draft.min==null)S.draft.min=sleepMin(S.draft);
     if(!entry&&S.draft.k==='diaper')S.draft.ft=['hm'];
-    S.draft._date=keyOf(t); S.draft._time=pad(t.getHours())+':'+pad(t.getMinutes());
+    const t2=S.draft._sleepNew?new Date(t.getTime()-S.draft.min*6e4):t; delete S.draft._sleepNew;
+    S.draft._date=keyOf(t2); S.draft._time=pad(t2.getHours())+':'+pad(t2.getMinutes());
   }
   renderSheet(); ov.classList.add('on');
 }
@@ -363,6 +373,7 @@ function newDraft(kind){
   if(kind==='feed')return feedDraft(null,id,'');
   if(kind==='pee')return {id,k:'diaper',pee:true,poop:false,w:'',note:''};
   if(kind==='poop')return {id,k:'diaper',pee:false,poop:true,w:'',pc:'',pt:'',pa:'',note:''};
+  if(kind==='sleep')return {id,k:'other',o:'sleep',min:60,note:'',_sleepNew:1};
   if(kind==='temp'){const lt=allEntries().filter(e=>e.k==='other'&&e.o==='temp'&&num(e.v)!=null).pop();return {id,k:'other',o:'temp',v:lt?String(lt.v):'36.8',note:''}}
   return {id,k:'other',o:'note',v:'',note:''};
 }
@@ -374,8 +385,8 @@ function feedDraft(src,id,note){
 }
 function closeSheet(){ov.classList.remove('on');S.sheet=null;S.draft=null}
 
-function timeBlock(d){
-  return `<div class="fld"><span class="lab">時間</span><div class="timerow">
+function timeBlock(d,label){
+  return `<div class="fld"><span class="lab">${label||'時間'}</span><div class="timerow">
     <input class="inp" type="date" data-f="_date" value="${d._date}" style="flex:1.2">
     <input class="inp" type="time" data-f="_time" value="${d._time}" style="flex:1">
   </div><div class="chips" style="margin-top:8px">
@@ -422,6 +433,13 @@ function renderSheet(){
         <div class="fld"><span class="lab">份量</span><div class="seg">${PA.map(x=>`<button data-a="set" data-f="pa" data-v="${x[0]}" class="${d.pa===x[0]?'on':''}">${x[1]}</button>`).join('')}</div></div>`;
       }
       h+=noteBlock(d)+actionsBlock(d);
+    } else if(d.o==='sleep'){
+      const st=new Date((d._date||'')+'T'+(d._time||'00:00')).getTime(),m=Number(d.min)||0;
+      h+=`<h3>😴 睡眠<button data-a="close">取消</button></h3>${timeBlock(d,'幾點睡的')}
+      <div class="fld"><span class="lab">睡了多久</span><div class="stepper"><button data-a="sstep" data-v="-15">−</button><div class="v" style="font-size:30px;min-width:150px">${durTxt(m)}</div><button data-a="sstep" data-v="15">+</button></div>
+      <div class="chips" style="margin-top:8px">${[30,60,90,120,180,240].map(x=>`<button class="chip sm ${m===x?'on':''}" data-a="set" data-f="min" data-v="${x}" data-n="1">${durTxt(x)}</button>`).join('')}</div>
+      ${isFinite(st)?`<div class="hint">醒來約 <b style="color:var(--ink)">${hm(st+m*6e4)}</b></div>`:''}</div>
+      ${noteBlock(d,'例：包巾、抱睡、小睡')}${actionsBlock(d)}`;
     } else if(d.o==='temp'){
       const v=num(d.v);
       h+=`<h3>🌡️ 體溫<button data-a="close">取消</button></h3>${timeBlock(d)}
@@ -432,7 +450,7 @@ function renderSheet(){
     } else {
       const o=OT.find(x=>x[0]===d.o)||OT[0];
       h+=`<h3>➕ 其他紀錄<button data-a="close">取消</button></h3>${timeBlock(d)}
-      <div class="fld"><span class="lab">項目</span><div class="chips">${OT.filter(x=>x[0]!=='temp').map(x=>`<button class="chip ${d.o===x[0]?'on':''}" data-a="set" data-f="o" data-v="${x[0]}">${x[2]} ${x[1]}</button>`).join('')}</div></div>
+      <div class="fld"><span class="lab">項目</span><div class="chips">${OT.filter(x=>x[0]!=='temp'&&x[0]!=='sleep').map(x=>`<button class="chip ${d.o===x[0]?'on':''}" data-a="set" data-f="o" data-v="${x[0]}">${x[2]} ${x[1]}</button>`).join('')}</div></div>
       ${o[3]?`<div class="fld"><label>${o[1]}（${o[3]}）</label><input class="inp w100" type="number" inputmode="decimal" step="any" data-f="v" value="${esc(d.v??'')}" placeholder="${o[0]==='temp'?'例：37.2':o[0]==='weight'?'例：3.45':o[0]==='height'?'例：52':'例：2.5'}"></div>`:''}
       ${noteBlock(d,o[0]==='med'?'例：維他命D 1滴':o[0]==='spit'?'例：量多、噴射狀':'選填')}${actionsBlock(d)}`;
     }
@@ -567,6 +585,7 @@ sheet.addEventListener('click',async e=>{
   if(act==='both'){d.L=d.R=Number(a.dataset.v);renderSheet();return}
   if(act==='ft'){d.ft=d.ft||[];const v=a.dataset.v;d.ft=d.ft.includes(v)?d.ft.filter(x=>x!==v):d.ft.concat(v);d._ftm=true;renderSheet();return}
   if(act==='mu'){d.mu=!d.mu;renderSheet();return}
+  if(act==='sstep'){d.min=Math.max(0,(Number(d.min)||0)+Number(a.dataset.v));renderSheet();return}
   if(act==='tstep'){const v=(num(d.v)??36.8)+Number(a.dataset.v);d.v=(Math.round(v*10)/10).toFixed(1);renderSheet();return}
   if(act==='feedon'){d.on[a.dataset.f]=!d.on[a.dataset.f];renderSheet();return}
   if(act==='tog'){d[a.dataset.f]=!d[a.dataset.f];if(d.poop){d.pc=d.pc||'';d.pt=d.pt||'';d.pa=d.pa||''}renderSheet();return}
@@ -576,6 +595,7 @@ sheet.addEventListener('click',async e=>{
     const t=new Date(d._date+'T'+(d._time||'00:00')).getTime();
     if(!isFinite(t)){toast('時間格式不對');return}
     if(d.k==='feed'&&!d.on.b&&!d.on.bm&&!d.on.fm&&!d.on.hm){toast('請至少選一種');return}
+    if(d.o==='sleep'){if(!(Number(d.min)>0)){toast('請選睡了多久');return}d.min=Number(d.min);d.v=String(Math.round(d.min/6)/10)}
     let entry={...d,t}; delete entry._date;delete entry._time;delete entry._old;
     if(entry.k==='feed'){entry={id:d.id,k:'feed',t,note:d.note};
       if(d.on.b){entry.b=true;entry.L=Number(d.L)||0;entry.R=Number(d.R)||0}
