@@ -123,6 +123,8 @@ function sleepCard(k){
   return `<div class="slp"><button class="sb ${os?'act':''}" data-a="sleepstart" ${os?'disabled':''}>😴<br>睡覺</button><button class="sb wake" data-a="sleepend" ${os?'':'disabled'}>☀️<br>醒來</button>${right}</div>`;
 }
 function updateSleepCard(){const el=document.getElementById('sleepcard');if(el)el.innerHTML=sleepCard(S.view)}
+function sleepSpan(d){const a=new Date((d._date||'')+'T'+(d._time||'00:00')).getTime(),b=new Date((d._edate||'')+'T'+(d._etime||'00:00')).getTime();return isFinite(a)&&isFinite(b)?(b-a)/6e4:NaN}
+function sleepDurTxt(d){const m=sleepSpan(d);return isFinite(m)&&m>0?durTxt(m):'結束要晚於開始'}
 function durTxt(m){m=Math.round(m);const h=Math.floor(m/60),r=m%60;return (h?h+' 小時':'')+(r?(h?' ':'')+r+' 分':'')||'0 分'}
 function sleepOn(k){const a=parseKey(k).getTime(),b=a+864e5;let tot=0,n=0;
   for(const e of allEntries()){if(e.k!=='other'||e.o!=='sleep')continue;const s0=e.t,s1=e.t+sleepMin(e)*6e4,ov=Math.min(b,s1)-Math.max(a,s0);if(ov>0){tot+=ov/6e4;n++}}
@@ -370,7 +372,7 @@ function openSheet(type,entry,dayKey){
     S.draft = entry ? (entry.k==='feed'?feedDraft(entry,entry.id,entry.note):{...entry}) : null;
     if(S.draft) S.draft._old={k,id:entry.id};
     S.draft = S.draft || newDraft(arguments[3]);
-    if(S.draft.o==='sleep'&&(S.draft.min==null||S.draft.open)){S.draft.min=Math.round(sleepMin(S.draft));delete S.draft.open}
+    if(S.draft.o==='sleep'&&(S.draft.min==null||S.draft.open)){S.draft.min=Math.round(sleepMin(S.draft));if(S.draft.open)S.draft._wasOpen=1;delete S.draft.open}
     if(!entry&&S.draft.k==='diaper')S.draft.ft=['hm'];
     const t2=S.draft._sleepNew?new Date(t.getTime()-S.draft.min*6e4):t; delete S.draft._sleepNew;
     S.draft._date=keyOf(t2); S.draft._time=pad(t2.getHours())+':'+pad(t2.getMinutes());
@@ -443,11 +445,13 @@ function renderSheet(){
       }
       h+=noteBlock(d)+actionsBlock(d);
     } else if(d.o==='sleep'){
-      const st=new Date((d._date||'')+'T'+(d._time||'00:00')).getTime(),m=Number(d.min)||0;
-      h+=`<h3>😴 睡眠<button data-a="close">取消</button></h3>${timeBlock(d,'幾點睡的')}
-      <div class="fld"><span class="lab">睡了多久</span><div class="stepper"><button data-a="sstep" data-v="-15">−</button><div class="v" style="font-size:30px;min-width:150px">${durTxt(m)}</div><button data-a="sstep" data-v="15">+</button></div>
-      <div class="chips" style="margin-top:8px">${[30,60,90,120,180,240].map(x=>`<button class="chip sm ${m===x?'on':''}" data-a="set" data-f="min" data-v="${x}" data-n="1">${durTxt(x)}</button>`).join('')}</div>
-      ${isFinite(st)?`<div class="hint">醒來約 <b style="color:var(--ink)">${hm(st+m*6e4)}</b></div>`:''}</div>
+      if(d._edate==null){const st=new Date((d._date||'')+'T'+(d._time||'00:00')).getTime(),en=new Date((isFinite(st)?st:Date.now())+(Number(d.min)||0)*6e4);d._edate=keyOf(en);d._etime=pad(en.getHours())+':'+pad(en.getMinutes())}
+      h+=`<h3>😴 睡眠<button data-a="close">取消</button></h3>${timeBlock(d,'開始時間')}
+      <div class="fld"><span class="lab">結束時間</span><div class="timerow">
+        <input class="inp" type="date" data-f="_edate" value="${d._edate}" style="flex:1.2">
+        <input class="inp" type="time" data-f="_etime" value="${d._etime}" style="flex:1">
+      </div><div class="chips" style="margin-top:8px"><button class="chip sm" data-a="enow">現在醒來</button>${d._wasOpen?'<button class="chip sm" data-a="keepopen">還在睡（只改開始時間）</button>':''}</div></div>
+      <div class="hint" style="margin:-4px 0 14px">共 <b id="sdur" style="color:var(--ink)">${sleepDurTxt(d)}</b></div>
       ${noteBlock(d,'例：包巾、抱睡、小睡')}${actionsBlock(d)}`;
     } else if(d.o==='temp'){
       const v=num(d.v);
@@ -585,6 +589,7 @@ document.getElementById('app').addEventListener('click',e=>{
 ov.addEventListener('click',e=>{if(e.target===ov)closeSheet()});
 sheet.addEventListener('input',e=>{
   const f=e.target.dataset.f; if(f&&S.draft){S.draft[f]=e.target.value;
+    if(S.draft.o==='sleep'){const el=document.getElementById('sdur');if(el)el.textContent=sleepDurTxt(S.draft)}
     if(f==='w'){const w=num(e.target.value),dr=dry();const h=document.getElementById('nethint');if(h)h.textContent=w!=null&&dr!=null&&w>dr?'淨重約 '+Math.round((w-dr)*10)/10+' g（≈ ml）':''}}
 });
 sheet.addEventListener('click',async e=>{
@@ -596,6 +601,10 @@ sheet.addEventListener('click',async e=>{
   if(act==='both'){d.L=d.R=Number(a.dataset.v);renderSheet();return}
   if(act==='ft'){d.ft=d.ft||[];const v=a.dataset.v;d.ft=d.ft.includes(v)?d.ft.filter(x=>x!==v):d.ft.concat(v);d._ftm=true;renderSheet();return}
   if(act==='mu'){d.mu=!d.mu;renderSheet();return}
+  if(act==='keepopen'){const t=new Date(d._date+'T'+(d._time||'00:00')).getTime();if(!isFinite(t)){toast('時間格式不對');return}
+    const e2={id:d.id,k:'other',o:'sleep',open:true,t};if(d.note)e2.note=d.note;const old=d._old,nk=keyOf(new Date(t));closeSheet();
+    try{if(old&&old.k!==nk)await dropEntry(old.k,old.id);await putEntry(nk,e2);toast('已更新開始時間')}catch(err){writeFail(err)}return}
+  if(act==='enow'){const n=new Date();d._edate=keyOf(n);d._etime=pad(n.getHours())+':'+pad(n.getMinutes());renderSheet();return}
   if(act==='sstep'){d.min=Math.max(0,(Number(d.min)||0)+Number(a.dataset.v));renderSheet();return}
   if(act==='tstep'){const v=(num(d.v)??36.8)+Number(a.dataset.v);d.v=(Math.round(v*10)/10).toFixed(1);renderSheet();return}
   if(act==='feedon'){d.on[a.dataset.f]=!d.on[a.dataset.f];renderSheet();return}
@@ -606,7 +615,7 @@ sheet.addEventListener('click',async e=>{
     const t=new Date(d._date+'T'+(d._time||'00:00')).getTime();
     if(!isFinite(t)){toast('時間格式不對');return}
     if(d.k==='feed'&&!d.on.b&&!d.on.bm&&!d.on.fm&&!d.on.hm){toast('請至少選一種');return}
-    if(d.o==='sleep'){if(!(Number(d.min)>0)){toast('請選睡了多久');return}d.min=Number(d.min);d.v=String(Math.round(d.min/6)/10)}
+    if(d.o==='sleep'){const m=Math.round(sleepSpan(d));if(!(m>0)){toast('結束時間要晚於開始時間');return}d.min=m;d.v=String(Math.round(m/6)/10);delete d._edate;delete d._etime;delete d._wasOpen}
     let entry={...d,t}; delete entry._date;delete entry._time;delete entry._old;
     if(entry.k==='feed'){entry={id:d.id,k:'feed',t,note:d.note};
       if(d.on.b){entry.b=true;entry.L=Number(d.L)||0;entry.R=Number(d.R)||0}
