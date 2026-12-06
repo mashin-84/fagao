@@ -292,8 +292,43 @@ async function sync(){
 }
 
 // ---------- main render ----------
+// ---------- 快速記 ----------
+function renderQuick(){
+  const os=openSleep(),now=Date.now();
+  const feeds=allEntries().filter(e=>e.k==='feed'&&e.t<=now+6e4),lf=feeds[feeds.length-1];
+  const ago=t=>{const m=Math.max(0,Math.floor((now-t)/6e4));return (m>=60?Math.floor(m/60)+' 小時 ':'')+(m%60)+' 分前'};
+  const lastOf=f=>{const x=allEntries().filter(f).pop();return x?`${hm(x.t)}・${ago(x.t)}`:'—'};
+  const tg=num(S.cfg.target)||130;
+  let banner='';
+  if(S.mode==='cloud-error')banner='<div class="banner">讀不到試算表，按了也存不進去。請確認網路與登入帳號。</div>';
+  else if(S.slow)banner='<div class="banner">連線較慢，資料可能不是最新的。</div>';
+  const keepUndo=(document.getElementById('qundo')||{}).innerHTML||'';
+  document.getElementById('app').innerHTML=`
+  <div class="qtop"><b>${esc(S.cfg.name||'寶寶')}・快速記</b><span>${hm(now)}${S.syncing?'・同步中…':''}</span></div>${banner}
+  <div class="qgrid">
+    <button class="qb q-feed" data-a="qfeed"><span class="qi">🍼</span><span class="qt">喝奶</span><small>${tg} ml・上次 ${lf?hm(lf.t)+'（'+ago(lf.t)+'）':'—'}</small></button>
+    <button class="qb q-pee" data-a="qpee"><span class="qi">💧</span><span class="qt">尿尿</span><small>上次 ${lastOf(e=>e.k==='diaper'&&e.pee)}</small></button>
+    <button class="qb q-poop" data-a="qpoop"><span class="qi">💩</span><span class="qt">大便</span><small>上次 ${lastOf(e=>e.k==='diaper'&&e.poop)}</small></button>
+    <button class="qb ${os?'q-wake':'q-sleep'}" data-a="${os?'sleepend':'sleepstart'}"><span class="qi">${os?'☀️':'😴'}</span><span class="qt">${os?'起床':'睡覺'}</span><small>${os?'睡著中 '+durTxt(sleepMin(os))+'（'+hm(os.t)+' 起）':'今日共 '+durTxt(sleepOn(keyOf(new Date())).min)}</small></button>
+  </div>
+  <div id="qundo">${keepUndo}</div>`;
+}
+let qUndoTimer=null;
+function qShowUndo(k,entry,label){
+  const el=document.getElementById('qundo');if(!el)return;
+  el.innerHTML=`<div class="qundo"><span>✓ 已記錄 ${hm(entry.t)} ${label}</span><button data-a="qundo" data-k="${k}" data-id="${esc(entry.id)}">復原</button></div>`;
+  clearTimeout(qUndoTimer);qUndoTimer=setTimeout(()=>{const e2=document.getElementById('qundo');if(e2)e2.innerHTML=''},6000);
+}
+async function qRecord(kind){
+  if(!S.canWrite)return;
+  const t=Date.now(),k=keyOf(new Date(t)),id=uid(),tg=num(S.cfg.target)||130;
+  const entry=kind==='feed'?{id,k:'feed',t,hm:tg,q:1}:kind==='pee'?{id,k:'diaper',t,pee:true,poop:false,q:1}:{id,k:'diaper',t,pee:false,poop:true,ft:['hm'],q:1};
+  const label=kind==='feed'?'喝奶 '+tg+' ml':kind==='pee'?'尿尿':'大便';
+  try{const p=putEntry(k,entry);qShowUndo(k,entry,label);try{navigator.vibrate&&navigator.vibrate(40)}catch(_){}await p}catch(err){writeFail(err)}
+}
 function render(){try{render_()}catch(err){console.error(err);const d=document.getElementById('app');d.innerHTML='<div style="background:#c0392b;color:#fff;padding:10px 12px;border-radius:10px;font-size:13px;word-break:break-all">畫面出錯了，請截圖給 Claude：<br>'+String(err&&err.stack||err).replace(/</g,'&lt;').slice(0,600)+'</div>'}}
 function render_(){
+  if(S.quick){renderQuick();return}
   const k=S.view, today=keyOf(new Date());
   if(GS && (S.mode==='cloud'||S.mode==='cached') && !S.days[k] && !S.fetched[k] && k<addDays(keyOf(new Date()),-59)){S.fetched[k]='old'; call('loadDay',k).then(e=>{S.days[k]=parseDay({entries:e});render()}).catch(()=>{})}
   const list=entriesOf(k), isToday=k===today, sm=summary(list), s24=isToday?summary(last24()):null, dl=dayLabel(k), age=ageDay(k);
@@ -310,7 +345,7 @@ function render_(){
   const wts=allEntries().filter(e=>e.k==='other'&&e.o==='weight'&&num(e.v)!=null);
   const lw=wts.length?wts[wts.length-1]:null;
 
-  let rows=list.slice().reverse().map(e=>{const d=describe(e);return `<button class="row" data-edit="${esc(e.id)}" data-day="${k}"><div class="tm">${hm(e.t)}</div><div class="ic">${d.ic}</div><div class="bd"><div class="tt">${esc(d.tt)}${badge(d.lv)}</div>${d.dd?`<div class="dd ${d.warn?'warn':''}">${d.warn?'⚠️ ':''}${esc(d.dd)}</div>`:''}</div></button>`}).join('');
+  let rows=list.slice().reverse().map(e=>{const d=describe(e);return `<button class="row" data-edit="${esc(e.id)}" data-day="${k}"><div class="tm">${hm(e.t)}</div><div class="ic">${d.ic}</div><div class="bd"><div class="tt">${esc(d.tt)}${badge(d.lv)}${e.q?'<span class="bdg bq">待補</span>':''}</div>${d.dd?`<div class="dd ${d.warn?'warn':''}">${d.warn?'⚠️ ':''}${esc(d.dd)}</div>`:''}</div></button>`}).join('');
   if(!rows) rows=`<div class="empty">${S.mode==='init'||S.mode==='cloud-loading'?'載入中…':'這天還沒有紀錄，點下方按鈕開始記'}</div>`;
 
   document.getElementById('app').innerHTML=`
@@ -578,6 +613,10 @@ document.getElementById('app').addEventListener('click',e=>{
   else if(act==='target'){S._tg=num(S.cfg.target)||130;openSheet('target')}
   else if(act==='stats')openSheet('stats');
   else if(act==='copy')copyText(dayText(S.view));
+  else if(act==='qfeed')qRecord('feed');
+  else if(act==='qpee')qRecord('pee');
+  else if(act==='qpoop')qRecord('poop');
+  else if(act==='qundo'){const kk=a.dataset.k,id=a.dataset.id;clearTimeout(qUndoTimer);document.getElementById('qundo').innerHTML='';dropEntry(kk,id).then(()=>toast('已復原')).catch(writeFail)}
   else if(act==='sleepstart'){if(!S.canWrite||openSleep())return;const t=Date.now();putEntry(keyOf(new Date(t)),{id:uid(),k:'other',o:'sleep',open:true,t}).then(()=>toast('😴 開始睡覺 '+hm(t))).catch(writeFail)}
   else if(act==='sleepend'){const os=openSleep();if(!os||!S.canWrite)return;const m=Math.max(1,Math.round((Date.now()-os.t)/6e4));const e2={...os,min:m,v:String(Math.round(m/6)/10)};delete e2.open;putEntry(keyOf(new Date(os.t)),e2).then(()=>toast('☀️ 醒來了，睡了 '+durTxt(m))).catch(writeFail)}
   else if(act==='pd3'){
@@ -626,7 +665,7 @@ sheet.addEventListener('click',async e=>{
     if(entry.k==='diaper'&&!entry.pee)delete entry.pw;
     if(entry.pw==='')delete entry.pw;
     if(entry.k==='diaper'&&entry.poop&&entry.pt==='mucus'){entry.pt='';entry.mu=true}
-    delete entry._ftm;if(!entry.mu)delete entry.mu;
+    delete entry._ftm;if(!entry.mu)delete entry.mu;delete entry.q;
     if(entry.k==='other'){const o=OT.find(x=>x[0]===entry.o);if(!o||!o[3])delete entry.v}
     for(const f of ['note','w','v'])if(entry[f]===''||entry[f]==null)delete entry[f];
     const old=d._old, nk=keyOf(new Date(t));
@@ -681,11 +720,13 @@ sheet.addEventListener('click',async e=>{
   if(act==='tgsave'){S.cfg.target=String(S._tg);closeSheet();try{await saveCfg();toast('基準改為 '+S._tg+' ml')}catch(err){writeFail(err)}return}
   if(act==='copyvisit'){const t=S._copy;try{await navigator.clipboard.writeText(t);toast('已複製')}catch(_){toast('請長按上面文字全選複製')}return}
 });
-setInterval(()=>{updateSince();updateSleepCard()},30000);
+setInterval(()=>{if(S.quick)render();else{updateSince();updateSleepCard()}},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){const t=keyOf(new Date());if(S._lastToday&&S._lastToday!==t&&S.view===S._lastToday)S.view=t;S._lastToday=t;render()}});
 S._lastToday=keyOf(new Date());
 
 // ---------- boot ----------
+if(location.hash==='#quick'){S.quick=true;document.body.classList.add('quick')}
+try{if(GS&&google.script.url)google.script.url.getLocation(l=>{if(l&&l.parameter&&l.parameter.mode==='quick'){S.quick=true;document.body.classList.add('quick');render()}})}catch(_){}
 render();
 if(!GS){S.mode='local';loadLocal();render()}
 else{
