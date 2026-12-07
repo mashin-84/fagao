@@ -38,7 +38,7 @@ let wl=null;async function keepAwake(){try{if('wakeLock' in navigator&&document.
 keepAwake();document.addEventListener('visibilitychange',keepAwake);document.addEventListener('click',keepAwake,{once:true});
 const fsb=document.getElementById('fs'),isSA=matchMedia('(display-mode: standalone)').matches;
 function fsShow(){fsb.style.display=(!isSA&&!document.fullscreenElement&&document.documentElement.requestFullscreen)?'block':'none'}
-fsb.onclick=async()=>{try{await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch(_){}try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('portrait').catch(()=>{})}catch(_){}keepAwake();fsShow()};
+fsb.onclick=async()=>{try{await document.documentElement.requestFullscreen({navigationUI:'hide'})}catch(_){}keepAwake();fsShow()};
 document.addEventListener('fullscreenchange',fsShow);fsShow();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>

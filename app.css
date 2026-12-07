@@ -193,3 +193,12 @@ body.quick{padding-bottom:calc(env(safe-area-inset-bottom) + 16px)}
 .qundo{margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--ink);color:var(--bg);border-radius:16px;padding:12px 14px;font-size:16px}
 .qundo button{background:var(--bg);color:var(--ink);border-radius:12px;padding:10px 18px;font-size:16px;font-weight:700}
 .bdg.bq{background:color-mix(in srgb,#7b68c9 18%,transparent);color:#7b68c9}
+
+/* 快速記：四顆橫向排成一列 */
+.qgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.qb{height:calc(100vh - 90px);min-height:200px;max-height:none;padding:10px 4px;border-radius:22px}
+body.quick:has(.qundo) .qb{height:calc(100vh - 165px)}
+.qb .qi{font-size:clamp(36px,9vw,64px)}
+.qb .qt{font-size:clamp(20px,6vw,32px);letter-spacing:1px}
+.qb small{font-size:clamp(11px,2.6vw,14px);padding:0 2px}
+@media (orientation:portrait){.qb .qt{writing-mode:horizontal-tb}}
