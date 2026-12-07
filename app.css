@@ -202,3 +202,15 @@ body.quick:has(.qundo) .qb{height:calc(100vh - 165px)}
 .qb .qt{font-size:clamp(20px,6vw,32px);letter-spacing:1px}
 .qb small{font-size:clamp(11px,2.6vw,14px);padding:0 2px}
 @media (orientation:portrait){.qb .qt{writing-mode:horizontal-tb}}
+
+/* 快速記：手機直放時把畫面轉成橫向 */
+@media (orientation:portrait){
+  body.quick{padding:0;overflow:hidden}
+  body.quick #app{position:fixed;top:0;left:0;width:100vh;height:100vw;padding:12px 14px;box-sizing:border-box;transform-origin:top left;transform:rotate(90deg) translateY(-100%);overflow:hidden}
+  body.quick .qb{height:calc(100vw - 80px);min-height:0}
+  body.quick:has(.qundo) .qb{height:calc(100vw - 150px)}
+  body.quick .qb .qi{font-size:clamp(36px,11vw,64px)}
+  body.quick .qb .qt{font-size:clamp(20px,7vw,32px)}
+  body.quick .qb small{font-size:clamp(11px,3.4vw,14px)}
+  body.quick .toast{left:auto;right:8px;bottom:50%;transform:rotate(90deg) translateY(-50%);transform-origin:right center}
+}
