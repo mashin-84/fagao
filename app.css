@@ -224,3 +224,6 @@ body.quick:has(.qundo) .qb{height:calc(100vh - 165px)}
   body.quick .qb .ql b{font-size:clamp(17px,6.4vw,27px)}
   body.quick .qb .ql i{font-size:clamp(14px,5vw,22px)}
 }
+
+.qb .qml{font-size:clamp(14px,3.9vw,22px);font-weight:700;margin-top:2px}
+@media (orientation:portrait){body.quick .qb .qml{font-size:clamp(14px,5vw,22px)}}
