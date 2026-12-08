@@ -214,3 +214,13 @@ body.quick:has(.qundo) .qb{height:calc(100vh - 165px)}
   body.quick .qb small{font-size:clamp(11px,3.4vw,14px)}
   body.quick .toast{left:auto;right:8px;bottom:50%;transform:rotate(90deg) translateY(-50%);transform-origin:right center}
 }
+
+/* 快速記：上次時間放大 */
+.qb .ql{display:flex;flex-direction:column;align-items:center;line-height:1.15;margin-top:4px}
+.qb .ql b{font-size:clamp(17px,5vw,27px);font-weight:800;font-variant-numeric:tabular-nums}
+.qb .ql i{font-style:normal;font-size:clamp(14px,3.9vw,22px);font-weight:700;margin-top:3px;text-align:center}
+.qb small{opacity:.85;margin-top:4px}
+@media (orientation:portrait){
+  body.quick .qb .ql b{font-size:clamp(17px,6.4vw,27px)}
+  body.quick .qb .ql i{font-size:clamp(14px,5vw,22px)}
+}

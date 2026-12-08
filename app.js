@@ -293,6 +293,7 @@ async function sync(){
 
 // ---------- main render ----------
 // ---------- 快速記 ----------
+function qLast(e){if(!e)return '<span class="ql"><b>—</b><i>還沒有紀錄</i></span>';const m=Math.max(0,Math.floor((Date.now()-e.t)/6e4));return `<span class="ql"><b>${hm(e.t)}</b><i>${m>=60?Math.floor(m/60)+' 小時 ':''}${m%60} 分前</i></span>`}
 function renderQuick(){
   const os=openSleep(),now=Date.now();
   const feeds=allEntries().filter(e=>e.k==='feed'&&e.t<=now+6e4),lf=feeds[feeds.length-1];
@@ -306,10 +307,10 @@ function renderQuick(){
   document.getElementById('app').innerHTML=`
   <div class="qtop"><b>${esc(S.cfg.name||'寶寶')}・快速記</b><span>${hm(now)}${S.syncing?'・同步中…':''}</span></div>${banner}
   <div class="qgrid">
-    <button class="qb q-feed" data-a="qfeed"><span class="qi">🍼</span><span class="qt">喝奶</span><small>${tg} ml・上次 ${lf?hm(lf.t)+'（'+ago(lf.t)+'）':'—'}</small></button>
-    <button class="qb q-pee" data-a="qpee"><span class="qi">💧</span><span class="qt">尿尿</span><small>上次 ${lastOf(e=>e.k==='diaper'&&e.pee)}</small></button>
-    <button class="qb q-poop" data-a="qpoop"><span class="qi">💩</span><span class="qt">大便</span><small>上次 ${lastOf(e=>e.k==='diaper'&&e.poop)}</small></button>
-    <button class="qb ${os?'q-wake':'q-sleep'}" data-a="${os?'sleepend':'sleepstart'}"><span class="qi">${os?'☀️':'😴'}</span><span class="qt">${os?'起床':'睡覺'}</span><small>${os?'睡著中 '+durTxt(sleepMin(os))+'（'+hm(os.t)+' 起）':'今日共 '+durTxt(sleepOn(keyOf(new Date())).min)}</small></button>
+    <button class="qb q-feed" data-a="qfeed"><span class="qi">🍼</span><span class="qt">喝奶</span>${qLast(lf)}<small>按下記 ${tg} ml</small></button>
+    <button class="qb q-pee" data-a="qpee"><span class="qi">💧</span><span class="qt">尿尿</span>${qLast(allEntries().filter(e=>e.k==='diaper'&&e.pee).pop())}</button>
+    <button class="qb q-poop" data-a="qpoop"><span class="qi">💩</span><span class="qt">大便</span>${qLast(allEntries().filter(e=>e.k==='diaper'&&e.poop).pop())}</button>
+    <button class="qb ${os?'q-wake':'q-sleep'}" data-a="${os?'sleepend':'sleepstart'}"><span class="qi">${os?'☀️':'😴'}</span><span class="qt">${os?'起床':'睡覺'}</span>${os?`<span class="ql"><b>${durTxt(sleepMin(os))}</b><i>${hm(os.t)} 起</i></span>`:`<span class="ql"><b>${durTxt(sleepOn(keyOf(new Date())).min)}</b><i>今日共</i></span>`}</button>
   </div>
   <div id="qundo">${keepUndo}</div>`;
 }
@@ -734,6 +735,6 @@ else{
   S.mode=loadCache()?'cached':'cloud-loading';render();
   const timer=setTimeout(()=>{if(S.mode!=='cloud'){S.slow=true;render()}},10000);
   sync().finally(()=>clearTimeout(timer));
-  setInterval(sync,60000);
+  setInterval(()=>{if(S.quick||Date.now()-lastSync>55000)sync()},30000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-lastSync>15000)sync()});
 }
