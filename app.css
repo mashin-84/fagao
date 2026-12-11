@@ -227,3 +227,29 @@ body.quick:has(.qundo) .qb{height:calc(100vh - 165px)}
 
 .qb .qml{font-size:clamp(14px,3.9vw,22px);font-weight:700;margin-top:2px}
 @media (orientation:portrait){body.quick .qb .qml{font-size:clamp(14px,5vw,22px)}}
+
+.qb .qnext{margin-top:8px;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.22);font-size:clamp(14px,3.9vw,22px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.qb .qnext.soon{background:#ffd166;color:#3a2a00}
+.qb .qnext.over{background:#ff6b5b;color:#fff}
+@media (orientation:portrait){body.quick .qb .qnext{font-size:clamp(14px,5vw,22px)}}
+
+/* 快速記：依可用高度縮放，避免內容超出按鈕 */
+.qb{overflow:hidden;gap:clamp(2px,1vh,6px)}
+.qb .qnext{display:flex;flex-direction:column;align-items:center;line-height:1.15;padding:4px 10px;border-radius:12px;white-space:normal}
+.qb .qnext small{font-size:.7em;font-weight:700;opacity:.9;margin:0}
+@media (orientation:landscape){
+  body.quick .qb .qi{font-size:clamp(26px,11vh,64px)}
+  body.quick .qb .qt{font-size:clamp(18px,7.5vh,32px)}
+  body.quick .qb .ql b{font-size:clamp(15px,6.5vh,27px)}
+  body.quick .qb .ql i,body.quick .qb .qml{font-size:clamp(12px,4.8vh,22px)}
+  body.quick .qb .qnext{font-size:clamp(12px,4.6vh,21px);margin-top:clamp(2px,1.2vh,8px)}
+  body.quick .qb small{font-size:clamp(10px,3.4vh,14px)}
+}
+@media (orientation:portrait){
+  body.quick .qb .qi{font-size:clamp(26px,11vw,64px)}
+  body.quick .qb .qt{font-size:clamp(18px,7.5vw,32px)}
+  body.quick .qb .ql b{font-size:clamp(15px,6.5vw,27px)}
+  body.quick .qb .ql i,body.quick .qb .qml{font-size:clamp(12px,4.8vw,22px)}
+  body.quick .qb .qnext{font-size:clamp(12px,4.6vw,21px);margin-top:clamp(2px,1.2vw,8px)}
+  body.quick .qb small{font-size:clamp(10px,3.4vw,14px)}
+}

@@ -307,7 +307,7 @@ function renderQuick(){
   document.getElementById('app').innerHTML=`
   <div class="qtop"><b>${esc(S.cfg.name||'寶寶')}・快速記</b><span>${hm(now)}${S.syncing?'・同步中…':''}</span></div>${banner}
   <div class="qgrid">
-    <button class="qb q-feed" data-a="qfeed"><span class="qi">🍼</span><span class="qt">喝奶</span>${qLast(lf)}${lf?(()=>{const n=nf(lf),ml=n.bm+n.fm+n.hm;return `<span class="qml">喝了 ${ml?ml+' ml':(n.b?'親餵':'—')}</span>`})():''}<small>按下記 ${tg} ml</small></button>
+    <button class="qb q-feed" data-a="qfeed"><span class="qi">🍼</span><span class="qt">喝奶</span>${qLast(lf)}${lf?(()=>{const n=nf(lf),ml=n.bm+n.fm+n.hm;return `<span class="qml">喝了 ${ml?ml+' ml':(n.b?'親餵':'—')}</span>`})():''}${(()=>{const n=nextInfo();if(!n)return '';const now=Date.now(),st=now<n.A?'':now<n.F?' soon':' over';return `<span class="qnext${st}">${st===' over'?'已超過 4 小時':'<small>下一餐</small>'+hm(n.A)+'–'+hm(n.B)}</span>`})()}<small>按下記 ${tg} ml</small></button>
     <button class="qb q-pee" data-a="qpee"><span class="qi">💧</span><span class="qt">尿尿</span>${qLast(allEntries().filter(e=>e.k==='diaper'&&e.pee).pop())}</button>
     <button class="qb q-poop" data-a="qpoop"><span class="qi">💩</span><span class="qt">大便</span>${qLast(allEntries().filter(e=>e.k==='diaper'&&e.poop).pop())}</button>
     <button class="qb ${os?'q-wake':'q-sleep'}" data-a="${os?'sleepend':'sleepstart'}"><span class="qi">${os?'☀️':'😴'}</span><span class="qt">${os?'起床':'睡覺'}</span>${os?`<span class="ql"><b>${durTxt(sleepMin(os))}</b><i>${hm(os.t)} 起</i></span>`:`<span class="ql"><b>${durTxt(sleepOn(keyOf(new Date())).min)}</b><i>今日共</i></span>`}</button>
